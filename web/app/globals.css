@@ -1,0 +1,65 @@
+@import "tailwindcss";
+
+/*
+  Design tokens.
+
+  These mirror Figma's Simple Design System, which the Figma file
+  (Bella-Designs) is being built on. The NAMES are settled; the VALUES below are
+  close approximations standing in until that file is finished.
+
+  When the Figma design lands, this block is the only thing that changes —
+  every screen and component references these tokens and nothing else.
+
+  ── token ─────────────── SDS variable ────────────────────────
+*/
+@theme {
+  /* Surfaces */
+  --color-surface: #ffffff;        /* Background/Default/Default   */
+  --color-canvas: #f5f5f5;         /* Background/Default/Secondary */
+  --color-inset: #ebebeb;          /* Background/Default/Tertiary  */
+
+  /* Lines */
+  --color-line: #e0e0e0;           /* Border/Default/Default       */
+  --color-divider: #ebebeb;        /* Border/Default/Secondary     */
+
+  /* Foreground */
+  --color-fg: #1e1e1e;             /* Text/Default/Default         */
+  --color-fg-muted: #757575;       /* Text/Default/Secondary       */
+  --color-fg-subtle: #b3b3b3;      /* Text/Default/Tertiary        */
+
+  /* Brand */
+  --color-brand: #0d99ff;          /* Background/Brand/Default     */
+  --color-on-brand: #ffffff;       /* Text/Brand/On Brand          */
+
+  /* Status — maps 1:1 onto the Go scanner's Severity and the SDS Tag Scheme.
+     ok -> positive, warning -> warning, critical -> danger, unknown -> neutral. */
+  --color-positive: #009951;       /* Text/Positive/Default        */
+  --color-positive-tint: #ebffee;  /* Background/Positive/Tertiary */
+  --color-warning: #a46b00;        /* Text/Warning/Default         */
+  --color-warning-tint: #fff4e5;   /* Background/Warning/Tertiary  */
+  --color-danger: #dc3412;         /* Text/Danger/Default          */
+  --color-danger-tint: #ffefeb;    /* Background/Danger/Tertiary   */
+  --color-neutral: #757575;        /* Text/Neutral/Default         */
+  --color-neutral-tint: #f0f0f0;   /* Background/Neutral/Tertiary  */
+
+  /* Radius — SDS Radius/100, /200, /400 */
+  --radius-control: 4px;
+  --radius-card: 8px;
+  --radius-panel: 16px;
+
+  /* Geist Mono is the app font, not just the figure font. A monospaced UI
+     suits an infrastructure tool, and it means a domain name looks the same
+     wherever it appears. `font-sans` is kept as the alias every component
+     already uses, so nothing else had to change. */
+  --font-sans: var(--font-geist-mono);
+  --font-mono: var(--font-geist-mono);
+}
+
+/* SDS Space/* resolves to 2 / 4 / 6 / 8 / 12 / 16 / 24 / 32, which is exactly
+   Tailwind's default 4px scale, so spacing needs no remapping. */
+
+html,
+body {
+  background: var(--color-canvas);
+  color: var(--color-fg);
+}

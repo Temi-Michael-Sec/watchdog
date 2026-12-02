@@ -1,0 +1,18 @@
+# Lint configuration. Kept deliberately small: a linter that flags a hundred
+# style nits trains people to ignore it, and the one real finding drowns.
+version: "2"
+
+linters:
+  enable:
+    - bodyclose      # an unclosed HTTP response body leaks a connection
+    - errcheck       # an ignored error is a bug waiting to be observed
+    - govet
+    - ineffassign
+    - staticcheck
+    - unused
+    - misspell
+    - gosec          # overlaps the dedicated job; cheap belt-and-braces
+
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0

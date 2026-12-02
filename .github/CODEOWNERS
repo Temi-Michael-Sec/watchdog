@@ -1,0 +1,9 @@
+# Every change requires the maintainer's review. The security-critical paths
+# are called out so a change to them can never be merged without a look.
+* @Temi-Michael-Sec
+
+/internal/scanner/guard.go   @Temi-Michael-Sec
+/internal/api/ratelimit.go   @Temi-Michael-Sec
+/internal/api/api.go         @Temi-Michael-Sec
+/internal/auth/              @Temi-Michael-Sec
+/SECURITY.md                 @Temi-Michael-Sec

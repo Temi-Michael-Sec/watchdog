@@ -1,0 +1,31 @@
+import { authConfigured } from "@/lib/clerk";
+import { UnconfiguredNotice } from "./UnconfiguredNotice";
+
+/**
+ * Renders Clerk's sign-in or sign-up when a provider is configured, and an
+ * honest notice otherwise — never a form that looks real and cannot work.
+ *
+ * `routing="hash"` lets Clerk's flows live at /signin and /signup without the
+ * catch-all route segments its defaults expect, so the existing URLs stay put.
+ *
+ * Kept as a server component with a lazy import, so a build without Clerk keys
+ * never pulls in the client SDK.
+ */
+export async function ClerkAuth({ mode }: { mode: "signin" | "signup" }) {
+  if (!authConfigured) return <UnconfiguredNotice />;
+
+  const { SignIn, SignUp } = await import("@clerk/nextjs");
+
+  // Nudge Clerk's widget towards the app's monospace, light aesthetic. The
+  // rest is left to Clerk's defaults rather than guessed at.
+  const appearance = {
+    variables: { fontFamily: "var(--font-geist-mono), monospace" },
+    elements: { card: "shadow-none", rootBox: "w-full" },
+  };
+
+  return mode === "signin" ? (
+    <SignIn routing="hash" appearance={appearance} signUpUrl="/signup" />
+  ) : (
+    <SignUp routing="hash" appearance={appearance} signInUrl="/signin" />
+  );
+}
