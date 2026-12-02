@@ -58,9 +58,10 @@ test:
 	go test $(GO_PKGS)
 
 # Same suite with the database-backed tests switched on. They skip silently
-# without TEST_DATABASE_URL, so `make test` stays runnable anywhere.
+# without TEST_DATABASE_URL, so `make test` stays runnable anywhere. -p 1
+# because the store and api packages share (and truncate) the one database.
 test-db:
-	TEST_DATABASE_URL='$(TEST_DB)' go test $(GO_PKGS)
+	TEST_DATABASE_URL='$(TEST_DB)' go test -p 1 $(GO_PKGS)
 
 vet:
 	go vet $(GO_PKGS)

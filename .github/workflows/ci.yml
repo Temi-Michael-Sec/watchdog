@@ -45,8 +45,11 @@ jobs:
       - name: Vet
         run: go vet ./cmd/... ./internal/... ./spike/...
 
+      # -p 1: the store and api packages share one database and truncate it
+      # between tests, so running the packages in parallel lets one see the
+      # other's rows.
       - name: Test (including the database suite)
-        run: go test -race -count=1 ./cmd/... ./internal/... ./spike/...
+        run: go test -race -count=1 -p 1 ./cmd/... ./internal/... ./spike/...
 
       # Known-vulnerable dependencies. Fails the build, so a CVE in a
       # dependency cannot sit unnoticed.
@@ -76,9 +79,12 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
-      - uses: golangci/golangci-lint-action@v6
+      # v9 of the action installs golangci-lint v2, which .golangci.yml is
+      # written for. The linter must be built with a Go at least as new as
+      # go.mod's toolchain, so bump this pin when go.mod moves.
+      - uses: golangci/golangci-lint-action@v9
         with:
-          version: latest
+          version: v2.15
 
   web:
     name: Web — typecheck and build
@@ -94,6 +100,6 @@ jobs:
           cache: npm
           cache-dependency-path: web/package-lock.json
       - run: npm ci
-      - run: npx tsc --noEmit
+      - run: npm run typecheck
       - run: npm run test
       - run: npm run build

@@ -62,7 +62,7 @@ func fetchChain(domain string) ([]*x509.Certificate, error) {
 	defer cancel()
 
 	dialer := &tls.Dialer{Config: &tls.Config{
-		InsecureSkipVerify: true,
+		InsecureSkipVerify: true,   // #nosec G402 -- intentional: the spike inspects broken certs; read-only diagnostic dial, nothing is sent
 		ServerName:         domain, // drives SNI; without it we get the default vhost cert
 	}}
 

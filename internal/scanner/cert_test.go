@@ -121,7 +121,7 @@ func serveTLS(t *testing.T, host string, notBefore, notAfter time.Time) (string,
 	if err != nil {
 		t.Fatalf("listen: %v", err)
 	}
-	t.Cleanup(func() { ln.Close() })
+	t.Cleanup(func() { _ = ln.Close() })
 
 	go func() {
 		for {

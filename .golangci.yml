@@ -13,6 +13,15 @@ linters:
     - misspell
     - gosec          # overlaps the dedicated job; cheap belt-and-braces
 
+  # golangci-lint v1 ignored unchecked Close/Flush/print errors by default; v2
+  # makes that opt-in. Every such call here is a read-only body, connection or
+  # terminal write, where a failed close has nothing useful to report. If the
+  # project ever writes files, check those Close errors explicitly — a failed
+  # close on a written file can mean lost data, and this preset would hide it.
+  exclusions:
+    presets:
+      - std-error-handling
+
 issues:
   max-issues-per-linter: 0
   max-same-issues: 0

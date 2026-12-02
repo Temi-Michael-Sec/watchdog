@@ -29,7 +29,7 @@ func CloudflareFromEnv() (*Cloudflare, error) {
 			"CLOUDFLARE_API_TOKEN is not set.\n" +
 				"Create a token at https://dash.cloudflare.com/profile/api-tokens with\n" +
 				"read-only permissions — Zone:Read and DNS:Read are enough. A token that\n" +
-				"can only read cannot be used to change anything if it leaks.")
+				"can only read cannot be used to change anything if it leaks")
 	}
 	return &Cloudflare{Token: token}, nil
 }
