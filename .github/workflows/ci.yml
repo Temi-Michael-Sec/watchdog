@@ -81,7 +81,7 @@ jobs:
           go-version-file: go.mod
       # v9 of the action installs golangci-lint v2, which .golangci.yml is
       # written for. The linter must be built with a Go at least as new as
-      # go.mod's toolchain, so bump this pin when go.mod moves.
+      # go.mod's language version (1.26), so bump this pin when that moves.
       - uses: golangci/golangci-lint-action@v9
         with:
           version: v2.15
