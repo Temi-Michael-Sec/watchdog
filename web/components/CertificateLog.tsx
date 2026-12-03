@@ -1,5 +1,7 @@
 import { Tag } from "./ui/Tag";
-import { formatDate, relativeTime } from "@/lib/present";
+import { groupIssuances, relativeTime } from "@/lib/present";
+import { CertificateGroups } from "./CertificateGroups";
+import { HostnameList } from "./HostnameList";
 import type { CertificateLog as Log } from "@/lib/types";
 
 /**
@@ -47,13 +49,7 @@ export function CertificateLog({
             a certificate issued for {watched}. None of them were added here —
             the logs are public, so this is what anyone can enumerate.
           </p>
-          <div className="flex flex-wrap gap-1.5">
-            {undiscovered.map((host) => (
-              <Tag key={host} scheme="neutral">
-                {host}
-              </Tag>
-            ))}
-          </div>
+          <HostnameList hostnames={undiscovered} />
         </div>
       ) : (
         <p className="text-xs text-fg-muted">
@@ -62,35 +58,7 @@ export function CertificateLog({
       )}
 
       {log.certificates.length > 0 ? (
-        <div className="overflow-x-auto">
-          <div className="flex min-w-[620px] flex-col">
-            <div className="grid grid-cols-[110px_190px_minmax(0,1fr)_120px] gap-4 border-b border-divider pb-2 text-[10px] font-medium tracking-widest text-fg-subtle">
-              <span>ISSUED</span>
-              <span>BY</span>
-              <span>FOR</span>
-              <span className="text-right">FIRST SEEN</span>
-            </div>
-            {log.certificates.map((cert) => (
-              <div
-                key={cert.fingerprint}
-                className="grid grid-cols-[110px_190px_minmax(0,1fr)_120px] items-start gap-4 border-b border-divider py-3 last:border-b-0"
-              >
-                <span className="font-mono text-xs text-fg-muted">
-                  {cert.not_before ? formatDate(cert.not_before) : "—"}
-                </span>
-                <span className="truncate text-xs text-fg-muted">
-                  {cert.issuer || "—"}
-                </span>
-                <span className="font-mono text-xs break-all text-fg">
-                  {cert.dns_names.join(", ")}
-                </span>
-                <span className="text-right text-[11px] text-fg-subtle">
-                  {relativeTime(cert.first_seen)}
-                </span>
-              </div>
-            ))}
-          </div>
-        </div>
+        <CertificateGroups groups={groupIssuances(log.certificates)} />
       ) : (
         <p className="text-[13px] text-fg-muted">
           The logs held no certificates for this domain when they were last

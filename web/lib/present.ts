@@ -8,6 +8,7 @@
  */
 import type {
   CertResult,
+  CtIssuance,
   Grade,
   RegistrationResult,
   Report,
@@ -149,4 +150,75 @@ export function formatDate(iso: string): string {
     month: "short",
     year: "numeric",
   });
+}
+
+/** One distinct set of certificate names, with every issuance for it. */
+export interface CertificateGroup {
+  /** The names, lower-cased and sorted, joined: stable across renewals. */
+  key: string;
+  names: string[];
+  latest: CtIssuance;
+  /** Older issuances for the same names, newest first. */
+  earlier: CtIssuance[];
+}
+
+/**
+ * Groups Certificate Transparency issuances by the exact set of names they
+ * cover. A hostname renewing every 60–90 days, or a CDN rotating its edge
+ * certificate weekly, is then one row with a count instead of a column of
+ * near-identical lines that read as duplicates. Groups are ordered by their
+ * newest issuance, so whatever changed most recently is on top.
+ */
+export function groupIssuances(certs: CtIssuance[]): CertificateGroup[] {
+  // Issue date where the log gave one; otherwise when we first saw it, so an
+  // undated certificate is still ordered rather than sunk to the bottom.
+  const issued = (c: CtIssuance) =>
+    Date.parse(c.not_before) || Date.parse(c.first_seen) || 0;
+
+  const byKey = new Map<string, CtIssuance[]>();
+  for (const cert of certs) {
+    const key = cert.dns_names
+      .map((n) => n.trim().toLowerCase())
+      .sort()
+      .join(",");
+    byKey.set(key, [...(byKey.get(key) ?? []), cert]);
+  }
+
+  return [...byKey]
+    .map(([key, list]) => {
+      const newestFirst = [...list].sort((a, b) => issued(b) - issued(a));
+      return {
+        key,
+        names: key.split(","),
+        latest: newestFirst[0],
+        earlier: newestFirst.slice(1),
+      };
+    })
+    .sort((a, b) => issued(b.latest) - issued(a.latest));
+}
+
+/** A page number, or a gap standing for the pages between two numbers. */
+export type PageItem = number | "gap";
+
+/**
+ * The page buttons to show: always the first and last page, the current page
+ * and its neighbours, and a gap for each run that was skipped. Keeps the control
+ * the same width whether a list has 3 pages or 30.
+ */
+export function pageItems(current: number, pageCount: number): PageItem[] {
+  if (pageCount <= 7) {
+    return Array.from({ length: pageCount }, (_, i) => i + 1);
+  }
+  const keep = new Set([1, pageCount, current - 1, current, current + 1]);
+  // Near either end, show a few more pages instead of a gap of one.
+  if (current <= 3) [2, 3, 4].forEach((p) => keep.add(p));
+  if (current >= pageCount - 2) [pageCount - 3, pageCount - 2, pageCount - 1].forEach((p) => keep.add(p));
+
+  const pages = [...keep].filter((p) => p >= 1 && p <= pageCount).sort((a, b) => a - b);
+  const items: PageItem[] = [];
+  pages.forEach((page, i) => {
+    if (i > 0 && page - pages[i - 1] > 1) items.push("gap");
+    items.push(page);
+  });
+  return items;
 }
