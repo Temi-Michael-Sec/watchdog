@@ -7,7 +7,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
   return (
     <ToastProvider>
       <div className="flex min-h-screen bg-canvas">
-        <AppSidebar user={await currentUser()} />
+        <AppSidebar user={await currentUser()} account={await accountMenu()} />
         <main className="flex flex-1 flex-col gap-6 p-8">{children}</main>
       </div>
     </ToastProvider>
@@ -31,6 +31,14 @@ async function currentUser(): Promise<{ name: string; email: string }> {
     user.username ||
     email;
   return { name, email };
+}
+
+// Clerk's account menu: avatar, manage account, and the only way to sign out.
+// Same lazy-import rule as above; development mode has no account to manage.
+async function accountMenu(): Promise<ReactNode> {
+  if (!authConfigured) return null;
+  const { UserButton } = await import("@clerk/nextjs");
+  return <UserButton />;
 }
 
 export type { ReactNode };

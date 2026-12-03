@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { NavButton } from "./ui/NavButton";
 import { ShieldIcon } from "./ShieldIcon";
@@ -12,8 +13,11 @@ const NAV = [
 
 export function AppSidebar({
   user = { name: "Signed-in user", email: "you@example.com" },
+  account,
 }: {
   user?: { name: string; email: string };
+  /** The account menu (avatar, manage account, sign out), when auth is on. */
+  account?: ReactNode;
 }) {
   const pathname = usePathname();
 
@@ -36,9 +40,18 @@ export function AppSidebar({
         </nav>
       </div>
 
-      <div className="flex flex-col gap-0.5 px-2 pt-3">
-        <span className="text-[13px] font-medium text-fg-muted">{user.name}</span>
-        <span className="truncate text-[11px] text-fg-subtle">{user.email}</span>
+      <div className="flex items-center gap-2.5 px-2 pt-3">
+        {account}
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <span className="truncate text-[13px] font-medium text-fg-muted">
+            {user.name}
+          </span>
+          {/* With no name on the account, the name falls back to the email;
+              printing it twice reads as a rendering bug. */}
+          {user.email !== user.name && (
+            <span className="truncate text-[11px] text-fg-subtle">{user.email}</span>
+          )}
+        </div>
       </div>
     </aside>
   );

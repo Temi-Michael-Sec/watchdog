@@ -33,3 +33,24 @@ export async function getAccessToken(): Promise<string | null> {
   const { getToken } = await auth();
   return (await getToken()) ?? null;
 }
+
+/**
+ * Where sign-in and sign-up land when no `redirect_url` says otherwise.
+ * Clerk's own default is "/", the public landing page, which has nothing for a
+ * signed-in user to do — the first thing someone who just signed in wants is
+ * their domains.
+ */
+export const AFTER_AUTH_URL = "/domains";
+
+/**
+ * Whether the current request carries a signed-in session. Always false in
+ * development mode, without loading the Clerk SDK, so public pages can ask it
+ * unconditionally.
+ */
+export async function isSignedIn(): Promise<boolean> {
+  if (!authConfigured) return false;
+
+  const { auth } = await import("@clerk/nextjs/server");
+  const { userId } = await auth();
+  return userId !== null;
+}

@@ -1,8 +1,11 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { isSignedIn } from "@/lib/clerk";
 import { ShieldIcon } from "../ShieldIcon";
+import { PublicNav } from "./PublicNav";
 
-export function PublicChrome({ children }: { children: ReactNode }) {
+export async function PublicChrome({ children }: { children: ReactNode }) {
+  const signedIn = await isSignedIn();
   return (
     <div className="flex min-h-screen flex-col bg-canvas">
       <header className="border-b border-line bg-surface">
@@ -11,14 +14,7 @@ export function PublicChrome({ children }: { children: ReactNode }) {
             <ShieldIcon size={22} />
             <span className="text-base font-semibold text-fg">Watchdog</span>
           </Link>
-          <nav className="flex items-center gap-5 text-[13px]">
-            <Link href="/scan" className="text-fg-muted hover:text-fg">
-              Scan a domain
-            </Link>
-            <Link href="/signin" className="font-medium text-brand">
-              Sign in
-            </Link>
-          </nav>
+          <PublicNav signedIn={signedIn} />
         </div>
       </header>
 

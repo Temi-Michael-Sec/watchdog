@@ -1,4 +1,4 @@
-import { authConfigured } from "@/lib/clerk";
+import { AFTER_AUTH_URL, authConfigured } from "@/lib/clerk";
 import { UnconfiguredNotice } from "./UnconfiguredNotice";
 
 /**
@@ -23,9 +23,25 @@ export async function ClerkAuth({ mode }: { mode: "signin" | "signup" }) {
     elements: { card: "shadow-none", rootBox: "w-full" },
   };
 
+  // fallbackRedirectUrl only applies when the URL carries no redirect_url, so a
+  // visitor bounced here from a protected page still returns to that page. It
+  // also covers visiting these pages while already signed in: Clerk redirects
+  // immediately, and landing on the public home page looked like a dead button.
   return mode === "signin" ? (
-    <SignIn routing="hash" appearance={appearance} signUpUrl="/signup" />
+    <SignIn
+      routing="hash"
+      appearance={appearance}
+      signUpUrl="/signup"
+      fallbackRedirectUrl={AFTER_AUTH_URL}
+      signUpFallbackRedirectUrl={AFTER_AUTH_URL}
+    />
   ) : (
-    <SignUp routing="hash" appearance={appearance} signInUrl="/signin" />
+    <SignUp
+      routing="hash"
+      appearance={appearance}
+      signInUrl="/signin"
+      fallbackRedirectUrl={AFTER_AUTH_URL}
+      signInFallbackRedirectUrl={AFTER_AUTH_URL}
+    />
   );
 }
