@@ -325,8 +325,27 @@ func (s *server) addDomain(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
+
+	// Read the CT logs now as well. The scheduled scan skips a domain scanned
+	// minutes ago, so without this a new domain waits up to RescanFloor before
+	// the dashboard can say anything about its other hostnames. Best-effort,
+	// as in the cron: the aggregators are free services that go down, which is
+	// no reason to refuse the domain, and a failed read leaves the domain
+	// "not checked yet" rather than "nothing found". Bounded because a person
+	// is waiting on this response.
+	ctCtx, cancel := context.WithTimeout(r.Context(), addCTTimeout)
+	if _, err := s.refreshCT(ctCtx, domain); err != nil {
+		s.log.WarnContext(r.Context(), "certificate transparency read on add failed",
+			"host", domain.Host, "error", err)
+	}
+	cancel()
+
 	writeJSON(w, http.StatusCreated, report)
 }
+
+// addCTTimeout caps the CT read when a domain is added. The client allows
+// longer per source, which suits the cron; here someone is watching a spinner.
+const addCTTimeout = 15 * time.Second
 
 func (s *server) getDomain(w http.ResponseWriter, r *http.Request) {
 	userID, ok := s.user(w, r)
@@ -383,6 +402,14 @@ func (s *server) domainCertificates(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Read first: it is also the ownership check, so an unknown domain is a
+	// 404 rather than an empty list that reads as "checked, nothing there".
+	checkedAt, err := s.cfg.Store.CTCheckedAt(r.Context(), userID, host)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+
 	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
 	issuances, err := s.cfg.Store.ListIssuances(r.Context(), userID, host, limit)
 	if err != nil {
@@ -409,6 +436,9 @@ func (s *server) domainCertificates(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{
 		"certificates": issuances,
 		"hostnames":    hostnames,
+		// null until the logs have been read once. Without it, an empty list
+		// cannot be told apart from "never looked".
+		"checked_at": checkedAt,
 	})
 }
 
@@ -531,6 +561,11 @@ func (s *server) refreshCT(ctx context.Context, domain store.Domain) (int, error
 	fresh, err := s.cfg.Store.SaveIssuances(ctx, domain.ID, result.Issuances)
 	if err != nil {
 		return 0, err
+	}
+	// Only after the save: a domain is "checked" once its certificates are
+	// actually stored, never on the strength of a lookup we then lost.
+	if err := s.cfg.Store.MarkCTChecked(ctx, domain.ID); err != nil {
+		return len(fresh), err
 	}
 	for _, issuance := range fresh {
 		s.log.InfoContext(ctx, "new certificate observed",

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -405,13 +406,29 @@ func TestLimitsEndpointReportsUsage(t *testing.T) {
 	}
 }
 
-// The signal is "seen for the first time", so a second pass over unchanged logs
-// must report nothing new — otherwise every daily run would alert.
+// The signal is "seen for the first time", so a pass over unchanged logs must
+// report nothing new — otherwise every daily run would alert. Adding the domain
+// already reads the logs once, so the cron only counts what appeared since.
 func TestCertificateTransparencyReportsOnlyNewCertificates(t *testing.T) {
+	calls := 0
 	h, _ := newServerWith(t, func(cfg *api.Config) {
 		// Not zero: api.New treats a zero floor as "unset" and substitutes the
 		// six-hour default, which would leave nothing due.
 		cfg.RescanFloor = time.Nanosecond
+		// The first read (on add) sees two certificates; every later read sees
+		// a third, newly issued one.
+		cfg.DiscoverCT = func(_ context.Context, domain string) (ct.Result, error) {
+			calls++
+			issuances := []ct.Issuance{
+				{Fingerprint: "aaa", DNSNames: []string{domain}, Issuer: "Test CA"},
+				{Fingerprint: "bbb", DNSNames: []string{"api." + domain, "*." + domain}, Issuer: "Test CA"},
+			}
+			if calls > 1 {
+				issuances = append(issuances,
+					ct.Issuance{Fingerprint: "ccc", DNSNames: []string{"admin." + domain}, Issuer: "Test CA"})
+			}
+			return ct.Result{Domain: domain, Source: "stub", Issuances: issuances}, nil
+		}
 	})
 
 	if rec := do(t, h, "POST", "/api/domains", map[string]string{"host": "gtbank.com"}); rec.Code != http.StatusCreated {
@@ -435,33 +452,91 @@ func TestCertificateTransparencyReportsOnlyNewCertificates(t *testing.T) {
 		return body.NewCertificates
 	}
 
-	if first := runCron(); first != 2 {
-		t.Fatalf("first pass found %d new certificates, want 2", first)
+	if first := runCron(); first != 1 {
+		t.Fatalf("first pass found %d new certificates, want 1 — the two seen on add are not new", first)
 	}
 	if second := runCron(); second != 0 {
 		t.Errorf("second pass found %d new certificates, want 0 — nothing changed", second)
 	}
 
-	rec := do(t, h, "GET", "/api/domains/gtbank.com/certificates", nil)
-	if rec.Code != http.StatusOK {
-		t.Fatalf("certificates: status %d", rec.Code)
+	listing := certificates(t, h, "gtbank.com")
+	if len(listing.Certificates) != 3 {
+		t.Errorf("stored %d certificates, want 3", len(listing.Certificates))
 	}
-	var listing struct {
-		Certificates []map[string]any `json:"certificates"`
-		Hostnames    []string         `json:"hostnames"`
-	}
-	if err := json.Unmarshal(rec.Body.Bytes(), &listing); err != nil {
-		t.Fatalf("decode: %v", err)
-	}
-	if len(listing.Certificates) != 2 {
-		t.Errorf("stored %d certificates, want 2", len(listing.Certificates))
-	}
-	// Discovery: api.gtbank.com was never added by anyone, and the wildcard is
+	// Discovery: the subdomains were never added by anyone, and the wildcard is
 	// dropped because it is not a host you can connect to.
-	want := []string{"api.gtbank.com", "gtbank.com"}
+	want := []string{"admin.gtbank.com", "api.gtbank.com", "gtbank.com"}
 	if !slices.Equal(listing.Hostnames, want) {
 		t.Errorf("hostnames = %v, want %v", listing.Hostnames, want)
 	}
+}
+
+// A new domain must not wait for the scheduled scan to learn its other
+// hostnames: that scan skips anything scanned within RescanFloor, so the
+// dashboard would show nothing for hours.
+func TestAddingADomainReadsCertificateTransparencyImmediately(t *testing.T) {
+	h, _ := newServer(t) // RescanFloor is an hour: the cron would skip it
+
+	if rec := do(t, h, "POST", "/api/domains", map[string]string{"host": "gtbank.com"}); rec.Code != http.StatusCreated {
+		t.Fatalf("add: status %d", rec.Code)
+	}
+
+	listing := certificates(t, h, "gtbank.com")
+	if listing.CheckedAt == nil {
+		t.Fatal("checked_at is null right after adding — the logs were not read")
+	}
+	if want := []string{"api.gtbank.com", "gtbank.com"}; !slices.Equal(listing.Hostnames, want) {
+		t.Errorf("hostnames = %v, want %v", listing.Hostnames, want)
+	}
+}
+
+// When the CT aggregators are down, adding still succeeds, and the domain says
+// it was never checked. An empty list with a timestamp would claim the logs
+// were read and held nothing.
+func TestFailedCertificateTransparencyReadLeavesDomainUnchecked(t *testing.T) {
+	h, _ := newServerWith(t, func(cfg *api.Config) {
+		cfg.DiscoverCT = func(context.Context, string) (ct.Result, error) {
+			return ct.Result{}, errors.New("aggregator unavailable")
+		}
+	})
+
+	if rec := do(t, h, "POST", "/api/domains", map[string]string{"host": "gtbank.com"}); rec.Code != http.StatusCreated {
+		t.Fatalf("add: status %d — a CT outage must not refuse the domain", rec.Code)
+	}
+
+	listing := certificates(t, h, "gtbank.com")
+	if listing.CheckedAt != nil {
+		t.Errorf("checked_at = %v, want null — the read failed", listing.CheckedAt)
+	}
+	if len(listing.Certificates) != 0 {
+		t.Errorf("stored %d certificates from a failed read", len(listing.Certificates))
+	}
+}
+
+func TestCertificatesForAnUnwatchedDomainIsNotFound(t *testing.T) {
+	h, _ := newServer(t)
+	if rec := do(t, h, "GET", "/api/domains/never-added.com/certificates", nil); rec.Code != http.StatusNotFound {
+		t.Errorf("status %d, want 404 — an empty list would read as checked", rec.Code)
+	}
+}
+
+type certificateListing struct {
+	Certificates []map[string]any `json:"certificates"`
+	Hostnames    []string         `json:"hostnames"`
+	CheckedAt    *time.Time       `json:"checked_at"`
+}
+
+func certificates(t *testing.T, h http.Handler, host string) certificateListing {
+	t.Helper()
+	rec := do(t, h, "GET", "/api/domains/"+host+"/certificates", nil)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("certificates: status %d, body %s", rec.Code, rec.Body)
+	}
+	var listing certificateListing
+	if err := json.Unmarshal(rec.Body.Bytes(), &listing); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	return listing
 }
 
 // The fail-safe: building a handler with no identity provider and without

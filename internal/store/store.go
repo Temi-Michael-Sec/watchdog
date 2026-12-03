@@ -320,6 +320,34 @@ func (s *Store) ListIssuances(ctx context.Context, userID, host string, limit in
 	return out, rows.Err()
 }
 
+// MarkCTChecked records that the domain's Certificate Transparency logs were
+// just read successfully, whether or not they held anything new.
+func (s *Store) MarkCTChecked(ctx context.Context, domainID string) error {
+	if _, err := s.pool.Exec(ctx,
+		`UPDATE domains SET ct_checked_at = now() WHERE id = $1`, domainID); err != nil {
+		return fmt.Errorf("mark ct checked: %w", err)
+	}
+	return nil
+}
+
+// CTCheckedAt is when the user's domain last had its Certificate Transparency
+// logs read, or nil if they never have. ErrNotFound if the user does not watch
+// the domain.
+func (s *Store) CTCheckedAt(ctx context.Context, userID, host string) (*time.Time, error) {
+	var at *time.Time
+	err := s.pool.QueryRow(ctx,
+		`SELECT ct_checked_at FROM domains WHERE user_id = $1 AND host = $2`,
+		userID, host,
+	).Scan(&at)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, fmt.Errorf("ct checked at: %w", err)
+	}
+	return at, nil
+}
+
 // nullableTime keeps a zero time out of the database as NULL, so "we do not
 // know when this was issued" is not stored as the year 1.
 func nullableTime(t time.Time) *time.Time {

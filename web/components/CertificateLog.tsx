@@ -19,8 +19,26 @@ export function CertificateLog({
 }) {
   const undiscovered = log.hostnames.filter((h) => h !== watched);
 
+  // Never read: every "none" below would be a claim nobody checked.
+  if (log.checked_at === null) {
+    return (
+      <div className="flex flex-col gap-1.5">
+        <Tag scheme="neutral">Not checked yet</Tag>
+        <p className="text-xs text-fg-muted">
+          The public certificate logs have not been read for {watched} yet, so
+          its other hostnames are unknown — not absent. They are read when a
+          domain is added and again with each scheduled scan; the free log
+          services are sometimes down, in which case the next scan retries.
+        </p>
+      </div>
+    );
+  }
+
   return (
     <div className="flex flex-col gap-4">
+      <p className="text-[11px] text-fg-subtle">
+        Logs last read {relativeTime(log.checked_at)}.
+      </p>
       {undiscovered.length > 0 ? (
         <div className="flex flex-col gap-2">
           <p className="text-xs text-fg-muted">
@@ -39,7 +57,7 @@ export function CertificateLog({
         </div>
       ) : (
         <p className="text-xs text-fg-muted">
-          No other hostnames have appeared in the logs for this domain.
+          No other hostnames appeared in the logs for this domain.
         </p>
       )}
 
@@ -75,8 +93,8 @@ export function CertificateLog({
         </div>
       ) : (
         <p className="text-[13px] text-fg-muted">
-          Nothing recorded yet. Certificate Transparency is refreshed with the
-          daily scan.
+          The logs held no certificates for this domain when they were last
+          read.
         </p>
       )}
     </div>

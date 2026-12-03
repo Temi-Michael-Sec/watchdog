@@ -117,4 +117,9 @@ export interface CertificateLog {
   certificates: CtIssuance[];
   /** Every distinct hostname seen — including ones nobody added. */
   hostnames: string[];
+  /**
+   * When the logs were last read successfully; null if they never have been.
+   * Empty lists only mean "none" when this is set.
+   */
+  checked_at: string | null;
 }
